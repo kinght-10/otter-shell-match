@@ -3,6 +3,7 @@ node_modules/
 
 # Local tools, WeChat DevTools, installers & zip archives
 .local/
+work/
 *.exe
 *.zip
 
