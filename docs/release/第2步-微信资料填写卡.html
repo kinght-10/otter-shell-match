@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>海獭拾贝 · 微信资料填写卡</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf7f8;color:#184862;font:16px/1.6 "Microsoft YaHei",sans-serif}
+main{max-width:700px;margin:24px auto;background:white;border-radius:22px;padding:clamp(18px,4vw,38px)}
+h1{font-size:25px;margin:0}h2{font-size:18px;margin:20px 0 5px}p{margin:6px 0}
+small{display:block;color:#53717e;font-size:14px}
+.row{display:flex;align-items:center;gap:15px;justify-content:space-between;border-bottom:1px solid #e1ecef;padding:12px 0}
+img{width:82px;border-radius:20px}button,a{border:0;padding:7px 12px;text-decoration:none;background:#086b70;color:white;border-radius:10px;cursor:pointer;font:inherit;font-size:14px;white-space:nowrap}
+.row div{flex:1}strong{color:#096467}.value{user-select:all}#hint{font-size:14px;color:#08756a;min-height:24px}
+@media(max-width:550px){main{margin:0;border-radius:0}img{width:56px}.row{gap:8px}button,a{padding:6px 8px}}
+</style>
+<main>
+<h1>海獭拾贝 · 微信资料填写卡</h1>
+<small>账号尾号 a727　·　AppID 尾号 3972　·　本地草稿，未提交至微信</small>
+<h2>小程序基础信息</h2>
+<div class="row"><div><small>名称</small><strong class="value" id="name">海獭拾贝</strong></div><button data-id="name">复制名称</button></div>
+<div class="row"><img src="海獭拾贝头像.jpg" alt="海獭抱着粉色贝壳"><div><small>头像</small>海獭拾贝头像.jpg<small>512 × 512 像素 · JPG</small></div><a href="海獭拾贝头像.jpg" download>下载头像</a></div>
+<div class="row"><div><small>简介</small><p class="value" id="bio">陪小海獭沿海岸拾贝。点选露出的海洋图案，集齐三个就能消除。挑战 30 个关卡，点亮航线上的星星。</p></div><button data-id="bio">复制简介</button></div>
+<h2>小程序类目</h2>
+<p>建议选 <strong>游戏 → 休闲</strong>。如有三级类目，选择与「消除」匹配的选项。以账号实际可选项为准。</p>
+<h2>运营地区</h2>
+<p>按当前国内发行计划，建议选 <strong>中国大陆</strong>。如页面提示不能更改，请在确认前核对发行范围。</p>
+<p id="hint" role="status"></p>
+<small>在微信后台分别保存，并核对每项状态。此卡只提供资料，不连接微信，不会代为提交。</small>
+</main>
+<script>
+for(const b of document.querySelectorAll('button'))b.onclick=async()=>{
+ const e=document.getElementById(b.dataset.id),hint=document.getElementById('hint')
+ try{await navigator.clipboard.writeText(e.textContent);hint.textContent=b.textContent.slice(2)+'已复制。'}
+ catch{const s=getSelection();s.removeAllRanges();const r=document.createRange();r.selectNodeContents(e);s.addRange(r);hint.textContent='文本已选中，请按 Ctrl+C 复制。'}
+}
+</script></html>

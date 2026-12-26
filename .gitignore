@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Local tools, WeChat DevTools, installers & zip archives
+.local/
+*.exe
+*.zip
+
+# WeChat DevTools local private settings
+minigame/project.private.config.json
+
+# Temporary build/test artifacts & screenshots
+tmp/
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log

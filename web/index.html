@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>海獭拾贝 · 海边三消</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div id="sky" aria-hidden="true"></div>
+<header>
+  <div class="logo" aria-label="海獭拾贝"><i class="sprite k1"></i><div><b>海</b><b>獭</b><b>拾</b><b>贝</b></div></div>
+  <nav>
+    <button id="sound" aria-label="关闭音效"></button>
+    <button id="reset" aria-label="重新开始" title="重新开始"></button>
+    <button id="help" aria-label="玩法说明" title="玩法说明"></button>
+    <button id="lab" aria-label="实验室"></button>
+  </nav>
+</header>
+<main>
+  <section class="hud">
+    <h1 id="stage"></h1>
+    <div class="meter"><div id="bar"></div><i class="sprite k0"></i><strong id="score"></strong></div>
+  </section>
+  <div id="board" aria-label="拾贝区"></div>
+  <div id="guide" aria-live="polite"></div>
+  <section id="tray" aria-label="收集槽"></section>
+  <footer>
+    <button id="undo" aria-label="撤回上一步"></button>
+    <button id="tip" aria-label="提示下一步"></button>
+    <button id="shuffle" aria-label="洗牌"></button>
+  </footer>
+</main>
+<dialog aria-labelledby="title">
+  <form method="dialog"><button id="close" aria-label="关闭">×</button></form>
+  <article></article>
+</dialog>
+<script src="engine.js"></script>
+<script src="play.js"></script>
+<script src="panels.js"></script>
+</body></html>

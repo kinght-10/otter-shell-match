@@ -1,0 +1,25 @@
+{
+  "name": "otter-shell-match",
+  "version": "1.0.0",
+  "private": true,
+  "description": "海獭拾贝：30 关海洋主题单机三消微信小游戏与 Web 原型",
+  "scripts": {
+    "build": "npm run build:minigame && npm run build:web",
+    "build:minigame": "node scripts/build-minigame-demo.cjs",
+    "build:web": "node scripts/build-web.cjs",
+    "generate:levels": "node scripts/generate-levels.cjs",
+    "test": "npm run test:engine && npm run test:runtime",
+    "test:engine": "node scripts/test-web-engine.cjs && node scripts/test-minigame-engine.cjs",
+    "test:runtime": "node scripts/test-wx-runtime.cjs",
+    "test:ui:minigame": "node scripts/build-minigame-demo.cjs test && node scripts/test-minigame-ui.cjs",
+    "test:ui:web": "node scripts/test-web-ui.cjs",
+    "test:offline": "node scripts/test-offline.cjs",
+    "test:all": "npm run test && npm run test:ui:minigame && npm run test:ui:web && npm run test:offline",
+    "screenshots": "node scripts/capture-screenshots.cjs"
+  },
+  "dependencies": {
+    "7zip-bin": "^5.2.0",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}

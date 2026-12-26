@@ -1,0 +1,92 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>海獭拾贝 · 产品与源码手册</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff8f8;color:#17394d;font:16px/1.8 "Microsoft YaHei",sans-serif}
+main{margin:auto;max-width:870px;background:#fff;padding:clamp(18px,6vw,65px)}
+nav,.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+nav{color:#187372;font-weight:bold}a{color:#0a7075;text-underline-offset:3px}
+button,.go{font:inherit;border:0;padding:7px 16px;cursor:pointer;background:#106765;color:white;border-radius:12px;text-decoration:none;font-weight:bold}
+h1{font-size:clamp(28px,5vw,43px);line-height:1.35;margin:34px 0 12px;letter-spacing:-.04em}
+h2{font-size:clamp(22px,4vw,27px);line-height:1.42;margin:38px 0 12px;border-top:1px solid #dce7e7;padding-top:26px}
+h2 b{color:#178989;font-size:.72em;vertical-align:middle;display:inline-block;margin-right:12px}
+p{margin:10px 0}small{display:block;font-size:14px;color:#546978;margin:10px 0}strong{color:#076f73}
+img{width:100%;display:block;border-radius:18px;margin:24px auto}
+table{width:100%;border-spacing:0;font-size:15px;margin-top:18px}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid #e6ecec}th{background:#e4f4f3}th:first-child,td:first-child{white-space:nowrap}
+section{background:#f1f9f7;padding:clamp(14px,3vw,28px);border-radius:17px;margin:18px 0}
+#hand{display:flex;gap:5px;margin:18px 0}
+#hand span{flex:1;aspect-ratio:1;display:grid;place-items:center;max-width:68px;border-radius:15%;background:#fbfcf8;border:2px dashed #b0d3cc}
+#hand .has{background:#fff3cc;border:2px solid #d89c4b;box-shadow:0 3px #c78847}
+i{display:block;width:85%;aspect-ratio:1;background:url(treasures.png) no-repeat;background-size:305.85%}
+.k0{background-position:1.25% 1.4%}.k1{background-position:49.45% 1.4%}.k2{background-position:98.4% 1.4%}.k3{background-position:1.25% 47.9%}.k4{background-position:49.45% 47.9%}
+.ghost{background:#dcedea;color:#12565a}button:disabled{opacity:.45;cursor:default}
+#event{min-height:3.6em;font-size:15px}code{background:#f2f2ee;padding:2px 5px;border-radius:5px;color:#87461f}pre{background:#14394c;color:#eaf8fa;padding:16px;border-radius:12px;overflow:auto;font:14px/1.8 Consolas,monospace}
+li{margin:8px 0}ol{padding-left:22px}
+@media(max-width:520px){th,td{font-size:13px;padding:8px 4px}button,.go{padding:8px 10px;font-size:14px}body{font-size:15px}}
+</style>
+<main>
+<nav>海獭拾贝　/　学习手册<a class="go" href="index.html">打开游戏 ↗</a></nav>
+<h1>少两个格子，游戏会难多少？</h1>
+<p>第二关的同一副牌，同一种策略，每种容量各模拟 100 次。收集槽有 7 格时通关 70 次，缩到 5 格只通关 14 次。想理解这个差距，先试一次下面的拾牌练习。</p>
+<img alt="海獭拾贝第一关，可点击亮牌，暗牌还被其他牌压着" src="preview.png">
+<small>对标依据来自<a href="https://ai.xianjianwendao.com/kb/rank/app/34592327?dt=2026-12-25&amp;pd=day&amp;platform=wx_minigame&amp;rt=bestseller">游戏研究所 2026 年 12 月 25 日的微信小游戏人气榜记录</a>。当天《羊了个羊：星球》排名第一。这个排名只反映该平台和日期。下文的关卡、数值和实验都是《海獭拾贝》自己的设计。</small>
+<h2><b>01</b>亲手试一次满槽判定</h2>
+<p>现在手里有两只扇贝、一颗海星、一只海龟。接下来依次拿螃蟹、鲸鱼、扇贝。先用 7 格走三步，然后换 5 格重试。你能提前猜出哪一步会失败吗？</p>
+<section>
+<div class="line"><strong id="status"></strong><button class="ghost" id="size"></button></div>
+<div id="hand" aria-live="polite"></div>
+<p id="event" aria-live="polite"></p>
+<div class="line"><button id="step"></button><button class="ghost" id="restart">从头试</button></div>
+</section>
+<p><strong>最后一格可以救场。</strong> 拿到第三只扇贝时，先移除三个相同图案，再检查容量。7 格的玩家能等到那只扇贝，5 格的玩家拿了螃蟹就会失败。缩小容量会让之前安全的操作变得危险。</p>
+<h2><b>02</b>对标时，拆开看玩家的决定</h2>
+<table><tr><th>玩家在想什么</th><th>在游戏里怎么做</th><th>试玩时观察什么</th></tr>
+<tr><td>我能点哪张？</td><td>压住的牌变暗，露出来的亮起。</td><td>第一次点击是否落在亮牌上？</td></tr>
+<tr><td>这一手值吗？</td><td>同类自动聚在一起，最后一格闪红。</td><td>还剩两格时，会先找对子吗？</td></tr>
+<tr><td>还能补救吗？</td><td>一局一次撤回，一次洗牌。满槽也可撤回。</td><td>失败后选撤回、重开还是退出？</td></tr>
+<tr><td>我哪里错了？</td><td>同局重试保留原布局，跟练逐步亮出解法。</td><td>再次玩同一局，能否少用提示？</td></tr></table>
+<p>第一关开局有 20 张亮牌，容易直接发现相同图案。第三关开局只有 2 张亮牌，要先腾出空间，才能看到更多选择。你可以在实验室切换关卡，数一数第一步有多少种走法。</p>
+<h2><b>03</b>用同一副牌比较难度</h2>
+<p>打开游戏右上角的「实验室」，选「珊瑚礁」。确认牌局编号为 #2，分别试 7 格和 5 格。若曾用「换一副牌」改变了编号，先在实验室开启另一关，再切回珊瑚礁。</p>
+<table><tr><th>初始牌局</th><th>牌数 / 层数</th><th>5 格</th><th>6 格</th><th>7 格</th></tr>
+<tr><td>浅水湾 #303</td><td>36 / 3</td><td>81</td><td>88</td><td>96</td></tr>
+<tr><td>珊瑚礁 #2</td><td>48 / 4</td><td>14</td><td>24</td><td>70</td></tr>
+<tr><td>灯塔岛 #3</td><td>66 / 5</td><td>1</td><td>17</td><td>42</td></tr></table>
+<small>每个数字都是「优先凑三」在 100 条模拟路径里的通关次数。程序优先选能凑齐的图案，同分时随机选择。每条路径按消除后的最高占用量同时判断三种容量，全程不用道具。种子固定，可复现。</small>
+<p><strong>怎么解读？</strong> 在这三副牌上，给第二关从 6 格加到 7 格，模拟通关次数增加了 46 次。这支持先让新手玩 7 格的设计选择。每关只测了一副固定布局，也没有真人数据，不能由此推断玩家留存或正式上线表现。</p>
+<h2><b>04</b>从一次点击读懂源码</h2>
+<p>解压源码包，双击 <code>index.html</code> 就能玩。改动后保存，刷新该页面。如果改了发牌规则，在「重新开始」里选择「换一副牌」，避免沿用旧存档。独立版 HTML 是交付快照，不会自动随源码改变。</p>
+<ol>
+<li><strong>哪些牌能点</strong>　从 <code>engine.js</code> 的 <code>layout</code> 看起。每张牌的 <code>above</code> 保存压住它的牌号。<code>open</code> 只返回自身还在、上面已清空的牌。</li>
+<li><strong>为什么能通关</strong>　<code>deal</code> 每次从亮牌中选一个位置，再分配图案。沿这条路线，手里有三张散牌时只允许补对子，有四张时必须消除。这样可以确保连 5 格也有一条通路。「跟着解法练习」会逐步显示这条路径。偏离路线或使用洗牌后不保证仍有解。</li>
+<li><strong>什么时候算满</strong>　<code>play.js</code> 的 <code>take</code> 调用 <code>Sea.insert</code>，再由 <code>lost</code> 判断是否失败。下面的简化代码可以和上面的练习对照。</li>
+</ol>
+<pre>const next = Sea.insert(row, kind)
+const lost = next.length &gt;= cap
+const matched = (gone.size - next.length) / 3</pre>
+<p>假设已拾取 7 张，手上剩 4 张，消掉的就是 (7 − 4) ÷ 3 ＝ 1 组。撤回只需把上一步的牌和收集槽还原，进度就能重新计算。</p>
+<p><code>panels.js</code> 负责结算和实验室。<code>game.css</code> 定义亮暗牌、收集槽和横竖屏布局。<code>check.cjs</code> 提供自动检查，装有 Node.js 时可以在源码目录运行 <code>node check.cjs</code>。</p>
+<h2><b>05</b>试着改出自己的第二版</h2>
+<p><strong>练习一</strong>　在 <code>engine.js</code> 的 <code>levels</code> 里，把第二关 <code>types: 8</code> 改成 <code>types: 6</code>，保持总张数和层数不变。刷新后在实验室比较 #2 的数据。图案数改变会连带改变发牌结果，建议再换几副牌验证趋势。</p>
+<p><strong>练习二</strong>　让 5 位没看过规则的人单独玩第一关，先不解释，记录首次消除用时、第一次满槽时的反应、是否主动重试。若多人都卡在第一组，先改引导再测。若都理解规则却在第二关退出，优先比较第二关的图案种类和初始亮牌数。</p>
+<p>这个版本仅在浏览器本地保存当前局与音效偏好，未接入登录、付费、广告、排行榜或在线数据采集。不同文件、设备或浏览器的进度可能不互通。</p>
+</main>
+<script src="engine.js"></script>
+<script>
+let cap=7,row,n
+const $=id=>document.getElementById(id),seq=[3,4,0],names=['扇贝','海星','海龟','螃蟹','鲸鱼']
+function reset(){row=[0,0,1,2];n=0;show()}
+function show(){
+ const full=row.length>=cap
+ $('status').textContent='已占用 '+row.length+' / '+cap+' 格'
+ $('size').textContent='换成 '+(12-cap)+' 格重试'
+ $('hand').innerHTML=Array.from({length:cap},(_,i)=>i<row.length?'<span class="has"><i role="img" aria-label="'+names[row[i]]+'" class="k'+row[i]+'"></i></span>':'<span></span>').join('')
+ $('event').textContent=full?'第 1 步就满了。螃蟹没能凑成三张，试试先拿扇贝的思路。':n===3?'三只扇贝自动消掉，收集槽回到 4 格。你安全地走完了这三步。':n===2?'还剩一格。下一张扇贝正好能补上这对。':n===1?'还可以拿两张牌，先继续拿鲸鱼。':'观察槽里的两只扇贝。先拿一只不同图案的螃蟹，会怎样？'
+ $('step').disabled=full||n===3
+ $('step').textContent=full?'已满槽':n===3?'练习完成':'拿一只'+names[seq[n]]
+}
+$('step').onclick=()=>{row=Sea.insert(row,seq[n++]);show()}
+$('size').onclick=()=>{cap=12-cap;reset()}
+$('restart').onclick=reset
+reset()
+</script></html>
