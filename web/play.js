@@ -54,7 +54,95 @@ function save(k, v) {
   } catch {}
 }
 let audio,
+  bgmMaster,
+  bgmStarted = false,
+  bgmTimer,
+  bgmStep = 0,
+  bgmMood = 0,
   muted = !!read('mute')
+const bgmScales = [
+  [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5],
+  [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66],
+  [392.0, 440.0, 523.25, 587.33, 659.25, 783.99],
+]
+const bgmPattern = [0, 2, 4, -1, 3, 2, 1, -1, 0, 3, 5, 4, 2, -1, 1, -1]
+function ensureAudio() {
+  try {
+    audio ||= new AudioContext()
+    if (audio.state === 'suspended') audio.resume()
+    if (!bgmMaster) {
+      bgmMaster = audio.createGain()
+      bgmMaster.gain.value = muted || document.hidden ? 0 : 1
+      bgmMaster.connect(audio.destination)
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+function syncBgmGain() {
+  if (!bgmMaster || !audio) return
+  const target = muted || document.hidden ? 0 : 1
+  bgmMaster.gain.setTargetAtTime(target, audio.currentTime, 0.06)
+}
+function startBgm() {
+  if (bgmStarted || muted || document.hidden || !ensureAudio()) return
+  bgmStarted = true
+  try {
+    const rate = audio.sampleRate || 44100,
+      len = rate * 4,
+      buf = audio.createBuffer(1, len, rate),
+      data = buf.getChannelData(0)
+    let last = 0
+    for (let i = 0; i < len; i++) {
+      last = (last + 0.025 * (Math.random() * 2 - 1)) / 1.025
+      const edge = Math.min(1, i / (rate * 0.25), (len - i) / (rate * 0.25))
+      data[i] = last * 2.2 * edge
+    }
+    const src = audio.createBufferSource()
+    src.buffer = buf
+    src.loop = true
+    const filter = audio.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 380
+    const wg = audio.createGain()
+    wg.gain.value = 0.042
+    const lfo = audio.createOscillator(),
+      ld = audio.createGain()
+    lfo.frequency.value = 0.13
+    ld.gain.value = 0.022
+    lfo.connect(ld).connect(wg.gain)
+    src.connect(filter).connect(wg).connect(bgmMaster)
+    src.start()
+    lfo.start()
+  } catch {}
+  const note = () => {
+    if (muted || document.hidden || !audio || !bgmMaster) return
+    const idx = bgmPattern[bgmStep++ % bgmPattern.length]
+    if (idx < 0) return
+    const scale = bgmScales[bgmMood] || bgmScales[0],
+      f = scale[idx % scale.length],
+      now = audio.currentTime
+    const play = (freq, dur, vol, type) => {
+      const o = audio.createOscillator(),
+        g = audio.createGain()
+      o.type = type
+      o.frequency.setValueAtTime(freq, now)
+      g.gain.setValueAtTime(0.0001, now)
+      g.gain.linearRampToValueAtTime(vol, now + 0.025)
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur)
+      o.connect(g).connect(bgmMaster)
+      o.start(now)
+      o.stop(now + dur + 0.02)
+    }
+    play(f, 0.85, 0.02, 'triangle')
+    if (bgmStep % 4 === 1) play(f / 2, 1.35, 0.015, 'sine')
+  }
+  note()
+  bgmTimer = setInterval(note, 560)
+}
+document.addEventListener('pointerdown', startBgm, { passive: true })
+document.addEventListener('visibilitychange', syncBgmGain)
 function soundIcon() {
   const b = $('#sound')
   b.innerHTML = icon(muted ? 'mute' : 'sound')
@@ -64,8 +152,8 @@ function soundIcon() {
 function pop(freq = 440, d = 0.13) {
   if (muted) return
   try {
-    audio ||= new AudioContext()
-    if (audio.state === 'suspended') audio.resume()
+    startBgm()
+    if (!ensureAudio()) return
     const o = audio.createOscillator(),
       g = audio.createGain(),
       now = audio.currentTime
@@ -74,7 +162,7 @@ function pop(freq = 440, d = 0.13) {
     g.gain.setValueAtTime(0.0001, now)
     g.gain.exponentialRampToValueAtTime(0.075, now + 0.012)
     g.gain.exponentialRampToValueAtTime(0.0001, now + d)
-    o.connect(g).connect(audio.destination)
+    o.connect(g).connect(bgmMaster)
     o.start()
     o.stop(now + d)
   } catch {}
@@ -83,6 +171,8 @@ $('#sound').onclick = () => {
   muted = !muted
   save('mute', muted)
   soundIcon()
+  if (!muted) startBgm()
+  syncBgmGain()
   pop()
 }
 soundIcon()
@@ -129,6 +219,8 @@ function start(level = 0, cap = 7, seed = defaultSeeds[level], coach = false, re
     return b
   })
   $('#board').replaceChildren(...buttons)
+  document.body.dataset.theme = String(level)
+  bgmMood = level
   $('#stage').innerHTML =
     '第 <b>' + (level + 1) + '</b> 关 <small>· ' + levelName(level) + '</small>'
   render()

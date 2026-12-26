@@ -14,7 +14,7 @@ const atlas = Object.fromEntries(
     'data:image/png;base64,' + fs.readFileSync(path.join(src, k)).toString('base64'),
   ]),
 )
-const code = ['levels.js', 'engine.js', 'state.js', 'game.js']
+const code = ['levels.js', 'engine.js', 'state.js', 'scene.js', 'audio.js', 'game.js']
   .map(
     (n) =>
       'modules["./' +
@@ -41,7 +41,7 @@ const wx={
  getStorageSync:k=>JSON.parse(localStorage.getItem(k)),setStorageSync:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),
  createWebAudioContext:()=>new AudioContext(),
  onTouchEnd:fn=>canvas.addEventListener('pointerup',e=>{const rect=canvas.getBoundingClientRect();fn({changedTouches:[{clientX:e.clientX-rect.left,clientY:e.clientY-rect.top}]})}),
- onWindowResize:fn=>window.addEventListener('resize',fn),onShow:fn=>window.addEventListener('pageshow',fn),onHide:fn=>window.addEventListener('pagehide',fn)
+ onWindowResize:fn=>window.addEventListener('resize',fn),onShow:fn=>{window.addEventListener('pageshow',fn);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fn()})},onHide:fn=>{window.addEventListener('pagehide',fn);document.addEventListener('visibilitychange',()=>{if(document.hidden)fn()})}
 }
 const modules={},cache={}
 function load(k){if(!cache[k]){let m=cache[k]={exports:{}};modules[k](m,load)}return cache[k].exports}

@@ -1,10 +1,15 @@
 // 微信主画布和触摸事件。无网络请求，进度只写设备存储。
 const S = require('./engine.js')
 const createState = require('./state.js')
+const { drawScene, getTheme } = require('./scene.js')
+const createAudio = require('./audio.js')
 const st = createState({
   read: (k) => wx.getStorageSync(k),
   write: (k, v) => wx.setStorageSync(k, v),
 })
+const audio = createAudio(() => wx.createWebAudioContext())
+audio.setMuted(st.pack.muted)
+audio.setMood(getTheme(st.game.l).mood)
 const surface = wx.createCanvas(),
   c = surface.getContext('2d')
 const shell = wx.createImage(),
@@ -24,8 +29,7 @@ let width,
   timer,
   fx = null,
   cap = 7,
-  sim = null,
-  ctx
+  sim = null
 function resize() {
   const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()
   width = info.windowWidth
@@ -45,21 +49,8 @@ function resize() {
   surface.height = Math.round(height * dpr)
   draw()
 }
-function sound(freq) {
-  if (st.pack.muted) return
-  try {
-    if (!ctx) ctx = wx.createWebAudioContext()
-    const a = ctx.createOscillator(),
-      g = ctx.createGain(),
-      t = ctx.currentTime
-    a.frequency.value = freq
-    g.gain.value = 0.064
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17)
-    a.connect(g)
-    g.connect(ctx.destination)
-    a.start(t)
-    a.stop(t + 0.18)
-  } catch (_) {}
+function sound(kind, pos) {
+  audio.sfx(kind, pos)
 }
 const ink = '#144d78'
 function box(x, y, w, h, r, fill, stroke = '', size = 1.6) {
@@ -157,6 +148,7 @@ function close() {
 }
 function start(l, slots = 7, guide = false, seed = S.levels[l].seed) {
   st.start(l, slots, guide, seed)
+  audio.setMood(getTheme(l).mood)
   modal = ''
   notice = ''
   mark = -1
@@ -175,7 +167,7 @@ function undo() {
     mark = -1
     modal = ''
     tell('已撤回上一步')
-    sound(290)
+    sound('undo')
     draw()
   }
 }
@@ -188,7 +180,7 @@ function take(t, x, y) {
   mark = -1
   notice = ''
   if (triple) tell(names[t.kind] + ' × 3   消除成功！')
-  sound(triple ? 760 : 360 + pos * 50)
+  sound(triple ? 'match' : 'pick', pos)
   fx = { x, y, k: t.kind, old, slot: 195 + (pos - (g.cap - 1) / 2) * 48, t0: Date.now(), triple }
   animate()
 }
@@ -196,7 +188,10 @@ function animate() {
   if (!fx) return
   if (Date.now() - fx.t0 > 175) {
     fx = null
-    if (st.done()) modal = 'result'
+    if (st.done()) {
+      modal = 'result'
+      sound(st.won() ? 'win' : 'lose')
+    }
   }
   draw()
   if (fx) requestAnimationFrame(animate)
@@ -281,6 +276,7 @@ function board() {
     43,
     () => {
       mark = st.suggest()
+      sound('tip')
       tell(mark < 0 ? '这步会满槽，请尝试撤回或重开' : '试试这张' + names[st.tiles[mark].kind])
       draw()
     },
@@ -297,6 +293,7 @@ function board() {
       ? () => {
           st.mix()
           mark = -1
+          sound('shuffle')
           tell('已洗牌，收集槽保持不变')
           draw()
         }
@@ -313,7 +310,8 @@ function board() {
     () => {
       st.pack.muted = !st.pack.muted
       st.save()
-      sound(520)
+      audio.setMuted(st.pack.muted)
+      sound('toggle')
       draw()
     },
     0,
@@ -535,8 +533,7 @@ function draw() {
     text(ready < 0 ? '素材加载失败，请重新打开' : '正在前往浅水湾…', width / 2, height / 2, 16)
     return
   }
-  const bw = Math.min(width, Math.max(height * 0.58, 390 * scale))
-  c.drawImage(bg, (width - bw) / 2, 0, bw, height)
+  drawScene(c, st.game.l, width, height, bg)
   c.setTransform(dpr * scale, 0, 0, dpr * scale, left * dpr, top * dpr)
   hits = []
   board()
@@ -547,6 +544,7 @@ function draw() {
   }
 }
 function touch(ev) {
+  audio.unlock()
   if (fx || ready !== 2) return
   const p = ev.changedTouches[0],
     x = (p.clientX - left) / scale,
@@ -564,12 +562,16 @@ wx.onTouchEnd(touch)
 wx.onWindowResize(resize)
 wx.onHide(() => {
   st.save()
+  audio.pause()
   if (fx) {
     fx = null
     if (st.done()) modal = 'result'
   }
 })
-wx.onShow(resize)
+wx.onShow(() => {
+  audio.resume()
+  resize()
+})
 for (const [img, file] of [
   [shell, 'treasures.png'],
   [bg, 'portrait.png'],
