@@ -55,17 +55,54 @@ function save(k, v) {
 }
 let audio,
   bgmMaster,
+  bgmBus,
   bgmStarted = false,
   bgmTimer,
   bgmStep = 0,
   bgmMood = 0,
   muted = !!read('mute')
-const bgmScales = [
-  [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5],
-  [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66],
-  [392.0, 440.0, 523.25, 587.33, 659.25, 783.99],
+const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12)
+const bgmSongs = [
+  {
+    tempo: 320,
+    melody: [
+      76, 0, 79, 81, 79, 0, 76, 72, 74, 0, 79, 76, 74, 0, 0, 0,
+      72, 0, 76, 79, 81, 0, 79, 76, 77, 0, 76, 74, 72, 0, 74, 0,
+    ],
+    chords: [
+      [48, 55, 64],
+      [43, 50, 59],
+      [45, 52, 60],
+      [41, 48, 57],
+    ],
+  },
+  {
+    tempo: 305,
+    melody: [
+      78, 0, 81, 83, 81, 0, 78, 74, 76, 0, 81, 78, 76, 0, 0, 0,
+      74, 0, 78, 81, 83, 0, 81, 78, 79, 0, 78, 76, 74, 0, 76, 0,
+    ],
+    chords: [
+      [50, 57, 66],
+      [45, 52, 61],
+      [47, 54, 62],
+      [43, 50, 59],
+    ],
+  },
+  {
+    tempo: 380,
+    melody: [
+      71, 0, 74, 76, 79, 0, 76, 74, 72, 0, 76, 74, 71, 0, 0, 0,
+      74, 0, 76, 79, 81, 0, 79, 76, 74, 0, 71, 74, 71, 0, 0, 0,
+    ],
+    chords: [
+      [40, 47, 55],
+      [48, 55, 64],
+      [43, 50, 59],
+      [50, 57, 66],
+    ],
+  },
 ]
-const bgmPattern = [0, 2, 4, -1, 3, 2, 1, -1, 0, 3, 5, 4, 2, -1, 1, -1]
 function ensureAudio() {
   try {
     audio ||= new AudioContext()
@@ -73,7 +110,16 @@ function ensureAudio() {
     if (!bgmMaster) {
       bgmMaster = audio.createGain()
       bgmMaster.gain.value = muted || document.hidden ? 0 : 1
-      bgmMaster.connect(audio.destination)
+      const comp = audio.createDynamicsCompressor()
+      comp.threshold.value = -10
+      comp.ratio.value = 4
+      bgmMaster.connect(comp).connect(audio.destination)
+      const filter = audio.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.value = 2600
+      bgmBus = audio.createGain()
+      bgmBus.gain.value = 0.85
+      bgmBus.connect(filter).connect(bgmMaster)
     }
     return true
   } catch {
@@ -83,63 +129,58 @@ function ensureAudio() {
 function syncBgmGain() {
   if (!bgmMaster || !audio) return
   const target = muted || document.hidden ? 0 : 1
-  bgmMaster.gain.setTargetAtTime(target, audio.currentTime, 0.06)
+  bgmMaster.gain.setTargetAtTime(target, audio.currentTime, 0.05)
+}
+function playTone(freq, dur, vol, type, dest = bgmBus) {
+  if (!audio || !dest) return
+  const now = audio.currentTime,
+    o = audio.createOscillator(),
+    g = audio.createGain()
+  o.type = type
+  o.frequency.setValueAtTime(freq, now)
+  g.gain.setValueAtTime(0.0001, now)
+  g.gain.linearRampToValueAtTime(vol, now + 0.018)
+  g.gain.exponentialRampToValueAtTime(0.0001, now + dur)
+  o.connect(g).connect(dest)
+  o.start(now)
+  o.stop(now + dur + 0.03)
+}
+function bgmTick() {
+  if (muted || document.hidden || !audio || !bgmBus) return
+  const song = bgmSongs[bgmMood] || bgmSongs[0],
+    pos = bgmStep % 32,
+    bar = Math.floor(pos / 8),
+    beat = pos % 8,
+    chord = song.chords[bar % song.chords.length]
+  if (beat === 0) {
+    playTone(midiHz(chord[0]), 1.35, 0.11, 'sine')
+    playTone(midiHz(chord[2]), 0.95, 0.065, 'triangle')
+  } else if (beat === 2) {
+    playTone(midiHz(chord[1]), 0.72, 0.07, 'sine')
+  } else if (beat === 4) {
+    playTone(midiHz(chord[2]), 0.78, 0.075, 'sine')
+  } else if (beat === 6) {
+    playTone(midiHz(chord[1]), 0.65, 0.06, 'sine')
+  }
+  const note = song.melody[pos]
+  if (note > 0) {
+    const f = midiHz(note),
+      dur = song.melody[(pos + 1) % 32] === 0 ? 0.92 : 0.48
+    playTone(f, dur, 0.16, 'triangle')
+    playTone(f * 2, dur * 0.55, 0.038, 'sine')
+  }
+  bgmStep++
+}
+function scheduleBgm() {
+  clearInterval(bgmTimer)
+  const song = bgmSongs[bgmMood] || bgmSongs[0]
+  bgmTimer = setInterval(bgmTick, song.tempo)
 }
 function startBgm() {
   if (bgmStarted || muted || document.hidden || !ensureAudio()) return
   bgmStarted = true
-  try {
-    const rate = audio.sampleRate || 44100,
-      len = rate * 4,
-      buf = audio.createBuffer(1, len, rate),
-      data = buf.getChannelData(0)
-    let last = 0
-    for (let i = 0; i < len; i++) {
-      last = (last + 0.025 * (Math.random() * 2 - 1)) / 1.025
-      const edge = Math.min(1, i / (rate * 0.25), (len - i) / (rate * 0.25))
-      data[i] = last * 2.2 * edge
-    }
-    const src = audio.createBufferSource()
-    src.buffer = buf
-    src.loop = true
-    const filter = audio.createBiquadFilter()
-    filter.type = 'lowpass'
-    filter.frequency.value = 380
-    const wg = audio.createGain()
-    wg.gain.value = 0.042
-    const lfo = audio.createOscillator(),
-      ld = audio.createGain()
-    lfo.frequency.value = 0.13
-    ld.gain.value = 0.022
-    lfo.connect(ld).connect(wg.gain)
-    src.connect(filter).connect(wg).connect(bgmMaster)
-    src.start()
-    lfo.start()
-  } catch {}
-  const note = () => {
-    if (muted || document.hidden || !audio || !bgmMaster) return
-    const idx = bgmPattern[bgmStep++ % bgmPattern.length]
-    if (idx < 0) return
-    const scale = bgmScales[bgmMood] || bgmScales[0],
-      f = scale[idx % scale.length],
-      now = audio.currentTime
-    const play = (freq, dur, vol, type) => {
-      const o = audio.createOscillator(),
-        g = audio.createGain()
-      o.type = type
-      o.frequency.setValueAtTime(freq, now)
-      g.gain.setValueAtTime(0.0001, now)
-      g.gain.linearRampToValueAtTime(vol, now + 0.025)
-      g.gain.exponentialRampToValueAtTime(0.0001, now + dur)
-      o.connect(g).connect(bgmMaster)
-      o.start(now)
-      o.stop(now + dur + 0.02)
-    }
-    play(f, 0.85, 0.02, 'triangle')
-    if (bgmStep % 4 === 1) play(f / 2, 1.35, 0.015, 'sine')
-  }
-  note()
-  bgmTimer = setInterval(note, 560)
+  bgmTick()
+  scheduleBgm()
 }
 document.addEventListener('pointerdown', startBgm, { passive: true })
 document.addEventListener('visibilitychange', syncBgmGain)
@@ -149,7 +190,7 @@ function soundIcon() {
   b.title = muted ? '打开音效' : '关闭音效'
   b.setAttribute('aria-label', b.title)
 }
-function pop(freq = 440, d = 0.13) {
+function pop(freq = 440, d = 0.15) {
   if (muted) return
   try {
     startBgm()
@@ -157,10 +198,11 @@ function pop(freq = 440, d = 0.13) {
     const o = audio.createOscillator(),
       g = audio.createGain(),
       now = audio.currentTime
+    o.type = 'triangle'
     o.frequency.setValueAtTime(freq, now)
-    o.frequency.exponentialRampToValueAtTime(freq * 1.65, now + d * 0.6)
+    o.frequency.exponentialRampToValueAtTime(freq * 1.55, now + d * 0.6)
     g.gain.setValueAtTime(0.0001, now)
-    g.gain.exponentialRampToValueAtTime(0.075, now + 0.012)
+    g.gain.exponentialRampToValueAtTime(0.2, now + 0.012)
     g.gain.exponentialRampToValueAtTime(0.0001, now + d)
     o.connect(g).connect(bgmMaster)
     o.start()
@@ -220,7 +262,11 @@ function start(level = 0, cap = 7, seed = defaultSeeds[level], coach = false, re
   })
   $('#board').replaceChildren(...buttons)
   document.body.dataset.theme = String(level)
-  bgmMood = level
+  if (bgmMood !== level) {
+    bgmMood = level
+    bgmStep = 0
+    if (bgmStarted) scheduleBgm()
+  }
   $('#stage').innerHTML =
     '第 <b>' + (level + 1) + '</b> 关 <small>· ' + levelName(level) + '</small>'
   render()
