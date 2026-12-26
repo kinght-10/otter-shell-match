@@ -72,18 +72,22 @@ fs.mkdirSync(tmpDir, { recursive: true })
     assert.deepEqual(await state(), ['', 29, 0, 5, false])
     await tap(198, 720)
     await page.evaluate(() => debug.start(0))
-    for (let i = 0; i < 36; i++) await optimal()
-    assert.deepEqual(await state(), ['result', 0, 36, 7, false])
+    const total0 = await page.evaluate(() => debug.st.tiles.length)
+    for (let i = 0; i < total0; i++) await optimal()
+    assert.deepEqual(await state(), ['result', 0, total0, 7, false])
     await snap('screen6')
     await tap(173, 385)
     assert.deepEqual(await state(), ['', 1, 0, 7, false])
     await page.evaluate(() => debug.start(0, 5))
-    for (let k of [0, 1, 2, 3, 4]) {
-      const xy = await page.evaluate((k) => {
-        let t = debug.st.open().find((t) => t.kind === k)
-        return [195 + 60 * t.x, 333 + 60 * t.y]
-      }, k)
-      await tap(...xy)
+    const pickedKinds = new Set()
+    for (let step = 0; step < 5; step++) {
+      const xy = await page.evaluate((used) => {
+        const list = debug.st.open()
+        const t = list.find((v) => !used.includes(v.kind)) || list[0]
+        return { x: 195 + 60 * t.x, y: 333 + 60 * t.y, k: t.kind }
+      }, Array.from(pickedKinds))
+      pickedKinds.add(xy.k)
+      await tap(xy.x, xy.y)
     }
     assert.deepEqual(await state(), ['result', 0, 5, 5, false])
     await tap(202, 391)

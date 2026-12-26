@@ -59,7 +59,7 @@ fs.mkdirSync(tmpDir, { recursive: true })
       await click('#teach')
       assert.deepEqual(await state(), [0, 0, 0, 5, l])
       if (l === 2) await page.screenshot({ path: path.join(tmpDir, 'level3.png') })
-      for (let i = 0; i < [36, 48, 66][l]; i++) await click('.mark')
+      for (let i = 0; i < [45, 63, 87][l]; i++) await click('.mark')
       assert.equal(await page.innerText('#title'), l === 2 ? '灯塔岛通关！' : '拾贝成功！')
       if (l === 0) {
         await click('#next')

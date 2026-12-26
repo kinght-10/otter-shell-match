@@ -6,7 +6,7 @@ const Sea = require(path.resolve(__dirname, '../web/engine.js'))
 for (let level = 0; level < 3; level++) {
   for (let seed = 1; seed <= 1000; seed++) {
     const { tiles, route } = Sea.deal(level, seed)
-    assert.equal(tiles.length, [36, 48, 66][level])
+    assert.equal(tiles.length, [45, 63, 87][level])
     let row = [],
       gone = new Set()
     for (const id of route) {

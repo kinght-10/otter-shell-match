@@ -23,59 +23,74 @@ const levels = []
 fs.writeFileSync(path.join(out, 'levels.js'), 'module.exports=[]')
 const S = require(path.join(out, 'engine.js'))
 const patterns = [
-  '65', '651', '64', '641', '55', '551', '54', '541', '45', '44', '441',
-  '53', '43', '35', '34', '42', '32', '33', '31', '22', '21', '11',
-  '652', '552', '542', '642', '442',
+  '65', '651', '652', '64', '641', '642', '55', '551', '552', '54', '541', '542',
+  '45', '44', '441', '442', '53', '43', '35', '34', '42', '33', '32', '31', '22', '21',
 ]
 const layer = (s) => s.split('').map(Number)
 const area = (s) =>
   +s[0] * +s[1] - (s[2] === '1' ? 4 : s[2] === '2' ? (2 - (s[0] % 2)) * (2 - (s[1] % 2)) : 0)
-let rng = S.random(123)
+let rng = S.random(777)
 function pick(a) {
   return a[Math.floor(rng() * a.length)]
 }
 const used = new Set()
+
+// 高挑战难度梯度：牌数 42 -> 114，图案 7 -> 9 种，层数 4 -> 8 层
+const totals = [
+  42, 48, 54, 60, 63, 66, 69, 72, 75, 78,
+  81, 84, 84, 87, 87, 90, 90, 93, 93, 96,
+  99, 99, 102, 102, 105, 105, 108, 108, 111, 114,
+]
+const typeCurve = [
+  7, 8, 8, 8, 9, 9, 9, 9, 9, 9,
+  9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+  9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+]
+const layerCounts = [
+  4, 4, 5, 5, 5, 5, 5, 6, 6, 6,
+  6, 6, 6, 6, 7, 7, 7, 7, 7, 7,
+  7, 7, 7, 8, 8, 8, 8, 8, 8, 8,
+]
+const targetWins = [
+  66, 56, 48, 42, 36, 32, 29, 26, 24, 22,
+  20, 18, 17, 15, 14, 13, 12, 11, 10, 9,
+  8, 8, 7, 6, 6, 5, 5, 4, 4, 3,
+]
+
 for (let i = 0; i < 30; i++) {
   const name = names[i],
-    types = [
-      6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
-    ][i]
-  const total = [
-    36, 36, 39, 39, 42, 42, 45, 45, 48, 48, 51, 51, 54, 54, 57, 57, 60, 60, 63, 63, 66, 66, 69, 69,
-    72, 72, 75, 78, 81, 84,
-  ][i]
-  const z = i < 2 ? 3 : i < 9 ? 3 + (i % 2) : i < 18 ? 4 + (i % 3 === 0 ? 1 : 0) : i < 24 ? 5 : 5 + (i % 2)
+    types = typeCurve[i],
+    total = totals[i],
+    z = layerCounts[i],
+    target = targetWins[i]
   let best = null
-  for (let j = 0; j < 12000; j++) {
-    if (!i && j) break
-    let layout = i
-      ? Array.from({ length: z }, () => pick(patterns)).sort((a, b) => area(b) - area(a))
-      : ['22', '651', '32']
+  for (let j = 0; j < 24000; j++) {
+    let layout = Array.from({ length: z }, () => pick(patterns)).sort((a, b) => area(b) - area(a))
     if (
       layout.reduce((a, v) => a + area(v), 0) !== total ||
       used.has(layout.join()) ||
-      new Set(layout).size !== z
+      new Set(layout).size < Math.min(z, 5)
     )
       continue
     if (
-      i &&
-      (!layout[0].startsWith('6') ||
-        area(layout[z - 1]) < 2 ||
-        layout.slice(1).some((v, k) => v[0] % 2 === layout[k][0] % 2 && v[1] % 2 === layout[k][1] % 2))
+      !layout[0].startsWith('6') ||
+      area(layout[z - 1]) < 2 ||
+      layout.slice(1).some((v, k) => v[0] % 2 === layout[k][0] % 2 && v[1] % 2 === layout[k][1] % 2)
     )
       continue
-    const seed = i ? 1000 * (i + 1) + j : 303
+    const seed = 2000 * (i + 1) + j
     const l = { name, types, layers: layout.map(layer), seed }
     S.levels[i] = l
     const { tiles } = S.deal(i, seed)
     if (tiles.length !== total) throw new Error(layout)
     const n = S.open(tiles, new Set()).length
-    if (i && (n > 18 || n < 2)) continue
-    const target = 96 - i * 2.65
+    const maxOpen = i < 3 ? 13 : i < 10 ? 11 : 9
+    if (n > maxOpen || n < 2) continue
     const wins = S.compare(tiles, seed, 25)[1][2] * 4
-    const cost = Math.abs(wins - target) + Math.abs(n - (16 - i * 0.43)) * 0.8
+    const targetOpen = Math.max(3, 11 - i * 0.28)
+    const cost = Math.abs(wins - target) + Math.abs(n - targetOpen) * 0.9
     if (!best || cost < best.cost) best = { l, cost, n, layout, wins }
-    if (cost < 3) break
+    if (cost < 3.5) break
   }
   if (!best) throw new Error('no layout ' + i)
   used.add(best.layout.join())
@@ -85,8 +100,9 @@ for (let i = 0; i < 30; i++) {
     i + 1,
     name,
     total,
-    best.layout.join(' '),
-    best.n,
+    types + '种',
+    z + '层',
+    '亮' + best.n,
     S.compare(S.deal(i, best.l.seed).tiles, best.l.seed)[1].join('/'),
   )
 }

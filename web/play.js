@@ -2,7 +2,7 @@
 const $ = (q) => document.querySelector(q)
 const dialog = $('dialog')
 const names = ['扇贝', '海星', '海龟', '螃蟹', '小鲸鱼', '章鱼', '小丑鱼', '漂流瓶', '珍珠']
-const defaultSeeds = [303, 2, 3]
+const defaultSeeds = [13, 1, 53]
 const paths = {
   sound:
     '<path d="M3 9v6h4l5 4V5L7 9z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/>',

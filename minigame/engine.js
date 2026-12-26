@@ -1,6 +1,6 @@
 // 纯规则层。坐标以一张牌的宽度为单位，原点在牌阵中心。
 const Sea = (() => {
-  const levels = require('./levels.js')
+  const levels = require("./levels.js")
   // 固定种子让两次试验用完全相同的牌阵。
   function random(seed) {
     return () => {
@@ -20,15 +20,10 @@ const Sea = (() => {
     levels[level].layers.forEach(([cols, rows, cut], z) => {
       for (let j = 0; j < rows; j++)
         for (let i = 0; i < cols; i++) {
-          if (cut === 1 && (i === 0 || i === cols - 1) && (j === 0 || j === rows - 1)) continue
-          if (cut === 2 && Math.abs(i - (cols - 1) / 2) < 1 && Math.abs(j - (rows - 1) / 2) < 1)
-            continue
+          if (cut===1 && (i === 0 || i === cols - 1) && (j === 0 || j === rows - 1)) continue
+          if(cut===2 && Math.abs(i-(cols-1)/2)<1 && Math.abs(j-(rows-1)/2)<1) continue
           let x = i - (cols - 1) / 2,
             y = j - (rows - 1) / 2
-          if (level === 0 && !z) {
-            x *= 4.1
-            y *= 3.1
-          }
           tiles.push({ id: tiles.length, x, y, z })
         }
     })
