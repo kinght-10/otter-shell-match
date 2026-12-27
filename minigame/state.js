@@ -18,8 +18,25 @@ function makeGame(storage) {
     }
     return true
   }
+  function validResume(r, tileCount, types) {
+    return !!(
+      r &&
+      Array.isArray(r.kinds) &&
+      r.kinds.length === tileCount &&
+      r.kinds.every((k) => Number.isInteger(k) && k >= 0 && k < types) &&
+      Array.isArray(r.removed) &&
+      r.removed.every((id) => Number.isInteger(id) && id >= 0 && id < tileCount) &&
+      Array.isArray(r.row) &&
+      r.row.every((k) => Number.isInteger(k) && k >= 0 && k < types)
+    )
+  }
   function start(l, cap = 7, coach = false, seed = S.levels[l].seed, resume = null) {
-    const d = S.deal(l, seed)
+    let d = S.deal(l, seed)
+    if (resume && !validResume(resume, d.tiles.length, S.levels[l].types)) {
+      resume = null
+      seed = S.levels[l].seed
+      d = S.deal(l, seed)
+    }
     tiles = d.tiles
     route = d.route
     game = resume || {

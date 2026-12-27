@@ -1195,7 +1195,23 @@ const matched = () => (gone.size - game.row.length) / 3
 const persist = () => save('save', { ...game, gone: [...gone], kinds: tiles.map((t) => t.kind) })
 function start(level = 0, cap = 7, seed = defaultSeeds[level], coach = false, resume = null) {
   dialog.close()
-  const deal = Sea.deal(level, seed)
+  if (!Sea.levels[level]) level = 0
+  let deal = Sea.deal(level, seed)
+  const types = Sea.levels[level].types
+  const ok =
+    resume &&
+    Array.isArray(resume.kinds) &&
+    resume.kinds.length === deal.tiles.length &&
+    resume.kinds.every((k) => Number.isInteger(k) && k >= 0 && k < types) &&
+    Array.isArray(resume.gone) &&
+    resume.gone.every((id) => Number.isInteger(id) && id >= 0 && id < deal.tiles.length) &&
+    Array.isArray(resume.row) &&
+    resume.row.every((k) => Number.isInteger(k) && k >= 0 && k < types)
+  if (resume && !ok) {
+    resume = null
+    seed = defaultSeeds[level]
+    deal = Sea.deal(level, seed)
+  }
   tiles = deal.tiles
   route = deal.route
   game = resume || {

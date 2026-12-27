@@ -71,6 +71,22 @@ for (let i = 0; i < 30; i++) {
   }
 }
 assert.equal(state.pack.stars.reduce((a, b) => a + b), 90)
+// 回归校验：旧版 36 牌存档在 42 牌新版中应自动丢弃残局并保留星级，避免出现 undefined 图案
+const stalePack = {
+  stars: Array(30).fill(2),
+  muted: false,
+  run: { l: 0, seed: 303, cap: 7, coach: false, row: [0], removed: [0], kinds: Array(36).fill(0) },
+}
+let staleData = JSON.stringify(stalePack)
+const recovered = make({
+  read: () => JSON.parse(staleData),
+  write: (k, v) => {
+    staleData = JSON.stringify(v)
+  },
+})
+assert.equal(recovered.pack.stars[0], 2)
+assert.equal(recovered.gone.size, 0)
+assert(recovered.tiles.every((t) => Number.isInteger(t.kind) && t.kind >= 0 && t.kind < S.levels[0].types))
 assert.deepEqual(S.insert([0, 1, 1, 2, 3, 3], 1), [0, 2, 3, 3])
 assert.equal(S.insert([0, 1, 1, 2, 3, 3], 5).length, 7)
 
